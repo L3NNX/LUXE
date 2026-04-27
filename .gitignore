@@ -4,7 +4,7 @@ npm-debug.log*
 yarn-error.log
 pnpm-debug.log*
 lerna-debug.log*
-
+structure.txt
 # Environment variables
 .env
 .env.local
