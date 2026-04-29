@@ -2,8 +2,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import type { ProductResponse, ProductVariantResponse, GetProductsQuery } from '../types/index.js';
-
-const prisma = new PrismaClient();
+import prisma from '../config/prisma.js';
 
 export class ProductService {
   /**
