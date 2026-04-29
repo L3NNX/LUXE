@@ -7,88 +7,99 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============ PRODUCTS ============
+
 model Product {
-  id          String           @id @default(uuid())
+  id          String   @id @default(uuid())
   name        String
   brand       String
   category    String
   subCategory String
   description String?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  OrderItem   OrderItem[]
-  images      ProductImage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   variants    ProductVariant[]
+  images      ProductImage[]
 }
 
 model ProductVariant {
-  id            String      @id @default(uuid())
+  id            String   @id @default(uuid())
   productId     String
   size          String
   color         String
-  price         Int
+  price         Int      // in paise (₹ 100 = 10000 paise) for precision
   originalPrice Int
   stock         Int
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems    OrderItem[]
-  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, size, color])
   @@index([productId])
 }
 
 model ProductImage {
-  id        String   @id @default(uuid())
-  productId String
-  url       String
-  isPrimary Boolean  @default(false)
-  createdAt DateTime @default(now())
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id            String   @id @default(uuid())
+  productId     String
+  url           String
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
 }
 
+// ============ CUSTOMERS ============
+
 model Customer {
-  id        String    @id @default(uuid())
-  email     String    @unique
-  firstName String
-  lastName  String
-  phone     String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  addresses Address[]
-  orders    Order[]
+  id            String   @id @default(uuid())
+  email         String   @unique
+  firstName     String
+  lastName      String
+  phone         String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  addresses     Address[]
+  orders        Order[]
 }
 
 model Address {
-  id         String   @id @default(uuid())
-  customerId String
-  address    String
-  city       String
-  state      String
-  pin        String
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  orders     Order[]
+  id            String   @id @default(uuid())
+  customerId    String
+  address       String   // Street address
+  city          String
+  state         String
+  pin           String   // 6-digit PIN code
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orders        Order[]
 
   @@index([customerId])
 }
 
+// ============ ORDERS ============
+
 model Order {
-  id            String      @id @default(uuid())
-  orderCode     String      @unique
+  id            String   @id @default(uuid())
+  orderCode     String   @unique  // e.g., "LUXE123ABC"
   customerId    String
   addressId     String
-  totalAmount   Int
-  paymentMethod String
-  paymentStatus String      @default("pending")
-  orderStatus   String      @default("pending")
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  address       Address     @relation(fields: [addressId], references: [id])
-  customer      Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  totalAmount   Int      // in paise
+  paymentMethod String   // "cod", "razorpay"
+  paymentStatus String   @default("pending")  // "pending", "completed", "failed"
+  orderStatus   String   @default("pending")  // "pending", "processing", "shipped", "delivered", "cancelled"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  address       Address  @relation(fields: [addressId], references: [id])
   items         OrderItem[]
 
   @@index([customerId])
@@ -97,25 +108,26 @@ model Order {
 }
 
 model OrderItem {
-  id        String         @id @default(uuid())
-  orderId   String
-  variantId String
-  quantity  Int
-  price     Int
-  createdAt DateTime       @default(now())
-  productId String?
-  order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  Product   Product?       @relation(fields: [productId], references: [id])
-  variant   ProductVariant @relation(fields: [variantId], references: [id])
+  id            String   @id @default(uuid())
+  orderId       String
+  variantId     String
+  quantity      Int
+  price         Int      // price at time of purchase (in paise)
+  createdAt     DateTime @default(now())
+
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
 
   @@index([orderId])
   @@index([variantId])
 }
 
+// ============ ADMIN ============
+
 model Admin {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
