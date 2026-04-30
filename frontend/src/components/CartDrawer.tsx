@@ -84,11 +84,15 @@ export default function CartDrawer() {
                         </button>
                       </div>
 
-                      {/* Price */}
+                      {/* Price ✅ divided by 100 */}
                       <div className="text-right">
-                        <p className="font-bold text-sm">₹{(item.price * item.quantity).toLocaleString()}</p>
+                        <p className="font-bold text-sm">
+                          ₹{((item.price * item.quantity) / 100).toLocaleString()}
+                        </p>
                         {item.originalPrice > item.price && (
-                          <p className="text-xs text-[#737373] line-through">₹{(item.originalPrice * item.quantity).toLocaleString()}</p>
+                          <p className="text-xs text-[#737373] line-through">
+                            ₹{((item.originalPrice * item.quantity) / 100).toLocaleString()}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -99,12 +103,14 @@ export default function CartDrawer() {
           )}
         </div>
 
-        {/* Footer */}
+        {/* Footer ✅ divided by 100 */}
         {items.length > 0 && (
           <div className="border-t border-[#d4d4d4] px-5 py-4">
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm text-[#737373]">Subtotal</span>
-              <span className="font-bold">₹{totalPrice().toLocaleString()}</span>
+              <span className="font-bold">
+                ₹{(totalPrice() / 100).toLocaleString()}
+              </span>
             </div>
             <p className="text-xs text-[#737373] mb-4">GST and Shipping included</p>
             <Link
