@@ -1,9 +1,12 @@
+// src/store/cartStore.ts
+
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export interface CartItem {
-  id: string;
+  id: string;          // dedup key → productId-size-color (not the DB variantId)
   productId: string;
+  variantId: string;   // ✅ ADDED — actual DB variant UUID, used for order creation
   name: string;
   brand: string;
   size: string;
@@ -37,8 +40,12 @@ export const useCartStore = create<CartStore>()(
 
       addItem: (newItem) => {
         const existing = get().items.find(
-          (i) => i.productId === newItem.productId && i.size === newItem.size && i.color === newItem.color
+          (i) =>
+            i.productId === newItem.productId &&
+            i.size === newItem.size &&
+            i.color === newItem.color
         );
+
         if (existing) {
           set((state) => ({
             items: state.items.map((i) =>
@@ -72,13 +79,12 @@ export const useCartStore = create<CartStore>()(
       },
 
       clearCart: () => set({ items: [] }),
-
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
-
       totalItems: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
-      totalPrice: () => get().items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+      totalPrice: () =>
+        get().items.reduce((sum, i) => sum + i.price * i.quantity, 0),
     }),
     { name: 'LUXE-cart' }
   )

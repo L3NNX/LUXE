@@ -7,8 +7,6 @@ import { useCartStore } from '../store/cartStore';
 import ProductCard from '../components/ProductCard';
 import { fetchProductById, fetchProducts } from '../services/api';
 
-const API_URL = import.meta.env.VITE_API_URL;
-
 function Countdown() {
   const [time, setTime] = useState({ h: 3, m: 59, s: 6 });
 
@@ -56,20 +54,19 @@ export default function ProductDetailPage() {
       try {
         setLoading(true);
 
-        // Fetch main product
         const data = await fetchProductById(id!);
         const p = data.data;
         setProduct(p);
-        setSelectedVariant(p.variants[0]);
+        // Default to first in-stock variant, fallback to first variant
+        const defaultVariant =
+          p.variants.find((v: any) => v.stock > 0) || p.variants[0];
+        setSelectedVariant(defaultVariant);
         setActiveImg(0);
         setQty(1);
         setAdded(false);
 
-        // Fetch related products (same subcategory, exclude current)
-        const relatedData = await fetchProducts({
-          sub: p.subCategory,
-          limit: '5',
-        });
+        // Related products: same subcategory, exclude current
+        const relatedData = await fetchProducts({ sub: p.subCategory, limit: '5' });
         const filtered = (relatedData.data || [])
           .filter((r: any) => r.id !== p.id)
           .slice(0, 4);
@@ -100,10 +97,11 @@ export default function ProductDetailPage() {
   const stock = selectedVariant.stock;
 
   const handleAddToCart = () => {
-    // ✅ Correct: Omit<CartItem, 'quantity'> — don't pass quantity here
     addItem({
+      // Dedup key — used to identify the same item in cart
       id: `${product.id}-${selectedVariant.size}-${selectedVariant.color}`,
       productId: product.id,
+      variantId: selectedVariant.id,   // ✅ FIXED — real DB UUID sent to backend
       name: product.name,
       brand: product.brand,
       size: selectedVariant.size,
@@ -210,15 +208,14 @@ export default function ProductDetailPage() {
                 <button
                   key={v.id}
                   onClick={() => { setSelectedVariant(v); setQty(1); }}
+                  disabled={v.stock === 0}
                   className={`px-3 py-1 text-sm border transition-colors ${
                     selectedVariant.id === v.id
                       ? 'bg-black text-white border-black'
                       : 'border-[#d4d4d4] hover:border-black'
-                  } ${v.stock === 0 ? 'opacity-40 cursor-not-allowed' : ''}`}
-                  disabled={v.stock === 0}
+                  } ${v.stock === 0 ? 'opacity-40 cursor-not-allowed line-through' : ''}`}
                 >
                   {v.size}
-                  {v.stock === 0 && ' (OOS)'}
                 </button>
               ))}
             </div>

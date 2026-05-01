@@ -23,3 +23,53 @@ export async function searchProducts(query: string) {
   if (!res.ok) throw new Error('Failed to search products');
   return res.json();
 }
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+ 
+export interface CreateOrderPayload {
+  items: {
+    variantId: string;
+    quantity: number;
+  }[];
+  customer: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+  };
+  address: {
+    address: string;
+    city: string;
+    state: string;
+    pin: string;
+  };
+  paymentMethod: 'cod' | 'razorpay';
+}
+ 
+export async function createOrder(payload: CreateOrderPayload) {
+  const res = await fetch(`${API_URL}/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+ 
+  const data = await res.json();
+ 
+  // Surface backend validation errors to the caller
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to create order');
+  }
+ 
+  return data; // { success, data: { orderId, orderCode, status, totalAmount } }
+}
+ 
+export async function fetchOrderByCode(orderCode: string) {
+  const res = await fetch(`${API_URL}/orders/${orderCode}`);
+  const data = await res.json();
+ 
+  if (!res.ok) {
+    throw new Error(data.error || 'Order not found');
+  }
+ 
+  return data; // { success, data: { orderCode, orderStatus, items, timeline, ... } }
+}
