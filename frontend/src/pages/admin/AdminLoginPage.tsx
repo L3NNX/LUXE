@@ -1,19 +1,28 @@
+// src/pages/admin/AdminLoginPage.tsx
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { adminLogin } from '../../services/api';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email === 'admin@LUXE.in' && password === 'admin123') {
-      localStorage.setItem('LUXE-admin', 'true');
+    setError('');
+    setLoading(true);
+
+    try {
+      await adminLogin(email, password);
       navigate('/admin/dashboard');
-    } else {
-      setError('Invalid credentials. Use admin@LUXE.in / admin123');
+    } catch (err: any) {
+      setError(err.message || 'Login failed');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -33,10 +42,11 @@ export default function AdminLoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              placeholder="admin@LUXE.in"
+              placeholder="admin@luxe.in"
               className="w-full border border-[#d4d4d4] px-4 py-2.5 text-sm outline-none focus:border-black"
             />
           </div>
+
           <div>
             <label className="text-xs font-medium block mb-1 uppercase tracking-wide">Password</label>
             <input
@@ -50,20 +60,19 @@ export default function AdminLoginPage() {
           </div>
 
           {error && (
-            <p className="text-xs text-[#ef4444] bg-red-50 px-3 py-2 border border-[#ef4444]">{error}</p>
+            <p className="text-xs text-[#ef4444] bg-red-50 px-3 py-2 border border-[#ef4444]">
+              {error}
+            </p>
           )}
 
           <button
             type="submit"
-            className="w-full bg-black text-white py-3 text-sm font-medium hover:bg-[#737373] transition-colors"
+            disabled={loading}
+            className="w-full bg-black text-white py-3 text-sm font-medium hover:bg-[#737373] transition-colors disabled:opacity-60"
           >
-            Sign In
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        <p className="text-xs text-[#737373] text-center mt-6">
-          Demo: admin@LUXE.in / admin123
-        </p>
       </div>
     </div>
   );

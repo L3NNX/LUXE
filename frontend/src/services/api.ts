@@ -2,7 +2,20 @@
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-// ============ PRODUCTS ============
+// ── Auth token helper ─────────────────────────────────────────────────────────
+
+function getToken(): string {
+  return localStorage.getItem('LUXE-admin-token') || '';
+}
+
+function authHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${getToken()}`,
+  };
+}
+
+// ── Products (public) ─────────────────────────────────────────────────────────
 
 export async function fetchProducts(params?: Record<string, string>) {
   const query = params ? new URLSearchParams(params).toString() : '';
@@ -24,52 +37,114 @@ export async function searchProducts(query: string) {
   return res.json();
 }
 
-// ── Orders ────────────────────────────────────────────────────────────────────
- 
+// ── Orders (public) ───────────────────────────────────────────────────────────
+
 export interface CreateOrderPayload {
-  items: {
-    variantId: string;
-    quantity: number;
-  }[];
-  customer: {
-    email: string;
-    firstName: string;
-    lastName: string;
-    phone: string;
-  };
-  address: {
-    address: string;
-    city: string;
-    state: string;
-    pin: string;
-  };
+  items: { variantId: string; quantity: number }[];
+  customer: { email: string; firstName: string; lastName: string; phone: string };
+  address: { address: string; city: string; state: string; pin: string };
   paymentMethod: 'cod' | 'razorpay';
 }
- 
+
 export async function createOrder(payload: CreateOrderPayload) {
   const res = await fetch(`${API_URL}/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
- 
   const data = await res.json();
- 
-  // Surface backend validation errors to the caller
-  if (!res.ok) {
-    throw new Error(data.error || 'Failed to create order');
-  }
- 
-  return data; // { success, data: { orderId, orderCode, status, totalAmount } }
+  if (!res.ok) throw new Error(data.error || 'Failed to create order');
+  return data;
 }
- 
+
 export async function fetchOrderByCode(orderCode: string) {
   const res = await fetch(`${API_URL}/orders/${orderCode}`);
   const data = await res.json();
- 
-  if (!res.ok) {
-    throw new Error(data.error || 'Order not found');
-  }
- 
-  return data; // { success, data: { orderCode, orderStatus, items, timeline, ... } }
+  if (!res.ok) throw new Error(data.error || 'Order not found');
+  return data;
+}
+
+// ── Admin Auth ────────────────────────────────────────────────────────────────
+
+export async function adminLogin(email: string, password: string) {
+  const res = await fetch(`${API_URL}/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Login failed');
+  // Store token
+  localStorage.setItem('LUXE-admin-token', data.data.token);
+  return data;
+}
+
+export function adminLogout() {
+  localStorage.removeItem('LUXE-admin-token');
+}
+
+export function isAdminLoggedIn(): boolean {
+  return !!localStorage.getItem('LUXE-admin-token');
+}
+
+// ── Admin Dashboard ───────────────────────────────────────────────────────────
+
+export async function fetchDashboardStats() {
+  const res = await fetch(`${API_URL}/admin/dashboard`, { headers: authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to fetch stats');
+  return data;
+}
+
+// ── Admin Orders ──────────────────────────────────────────────────────────────
+
+export async function fetchAdminOrders(status?: string) {
+  const query = status ? `?status=${status}` : '';
+  const res = await fetch(`${API_URL}/admin/orders${query}`, { headers: authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to fetch orders');
+  return data;
+}
+
+export async function updateOrderStatus(orderId: string, orderStatus: string) {
+  const res = await fetch(`${API_URL}/admin/orders/${orderId}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ orderStatus }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update order');
+  return data;
+}
+
+// ── Admin Products ────────────────────────────────────────────────────────────
+
+export async function fetchAdminProducts() {
+  const res = await fetch(`${API_URL}/admin/products`, { headers: authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to fetch products');
+  return data;
+}
+
+export async function deleteAdminProduct(productId: string) {
+  const res = await fetch(`${API_URL}/admin/products/${productId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to delete product');
+  return data;
+}
+
+// ── Admin Inventory ───────────────────────────────────────────────────────────
+
+export async function updateVariantStock(variantId: string, stock: number) {
+  const res = await fetch(`${API_URL}/admin/variants/${variantId}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ stock }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update stock');
+  return data;
 }
