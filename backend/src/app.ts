@@ -5,6 +5,7 @@ import cors from 'cors';
 import { ErrorHandler } from './middleware/errorHandler.middleware.js';
 import productsRoutes from './routes/products.routes.js';
 import ordersRoutes from './routes/orders.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api', productsRoutes);
 app.use('/api', ordersRoutes);
+app.use('/api', adminRoutes);
 
 // ── Error Handler (must be last) ──────────────────────────────────────────────
 
