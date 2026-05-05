@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, ShoppingCart,
-  LogOut, Eye, AlertCircle, DollarSign, Trash2,
+  LogOut, Eye, AlertCircle, DollarSign, Trash2, Plus,
 } from 'lucide-react';
 import {
   fetchDashboardStats,
@@ -243,6 +243,13 @@ export default function AdminDashboard() {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-[20px] font-bold">Products</h2>
+                  <Link
+                    to="/admin/products/create"
+                    className="flex items-center gap-1.5 bg-black text-white text-sm px-4 py-2 hover:bg-[#737373] transition-colors"
+                  >
+                    <Plus size={14} />
+                    Add Product
+                  </Link>
                 </div>
 
                 <div className="bg-white border border-[#d4d4d4]">
