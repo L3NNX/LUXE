@@ -17,6 +17,7 @@ import { FAQPage, RefundPolicyPage, AboutPage, PrivacyPolicyPage, ShippingPage, 
 
 import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import CreateProductPage from './pages/admin/Createproductpage';
 
 function StorefrontLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -38,7 +39,8 @@ function App() {
         {/* Admin routes (no header/footer) */}
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
-
+        <Route path="/admin/products/create" element={<CreateProductPage />} />
+         
         {/* Checkout (minimal header) */}
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/order-success" element={
