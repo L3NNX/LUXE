@@ -3,18 +3,19 @@
 import express from 'express';
 import cors from 'cors';
 import { ErrorHandler } from './middleware/errorHandler.middleware.js';
+import { publicLimiter, orderLimiter, adminLoginLimiter } from './middleware/rateLimit.middleware.js';
 import productsRoutes from './routes/products.routes.js';
 import ordersRoutes from './routes/orders.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 
 const app = express();
 
-// ── Middleware ────────────────────────────────────────────────────────────────
+// ── Core Middleware ───────────────────────────────────────────────────────────
 
 app.use(cors());
 app.use(express.json());
 
-// ── Routes ────────────────────────────────────────────────────────────────────
+// ── Health Check (no rate limit) ──────────────────────────────────────────────
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -23,6 +24,16 @@ app.get('/health', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// ── Public Routes (rate limited) ──────────────────────────────────────────────
+
+app.use('/api/products', publicLimiter);
+app.use('/api/search', publicLimiter);
+app.use('/api/orders', publicLimiter);          // GET tracking
+app.post('/api/orders', orderLimiter);          // POST create order (stricter)
+app.post('/api/admin/login', adminLoginLimiter); // brute force protection
+
+// ── Route Handlers ────────────────────────────────────────────────────────────
 
 app.use('/api', productsRoutes);
 app.use('/api', ordersRoutes);
