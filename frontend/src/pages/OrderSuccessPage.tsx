@@ -20,7 +20,7 @@ export default function OrderSuccessPage() {
       <div className="border border-[#d4d4d4] bg-[#dfdede] p-6 mb-8 text-left">
         <div className="flex justify-between mb-2">
           <span className="text-sm text-[#737373]">Amount Paid</span>
-          <span className="font-bold">₹{parseInt(total).toLocaleString()}</span>
+          <span className="font-bold">₹{(parseInt(total) / 100).toLocaleString()}</span>
         </div>
         <div className="flex justify-between mb-2">
           <span className="text-sm text-[#737373]">Shipping</span>
