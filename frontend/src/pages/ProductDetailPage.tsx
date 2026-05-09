@@ -2,40 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Share2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Share2, ChevronLeft, ChevronRight, RefreshCw, Truck, IndianRupee } from 'lucide-react';
 import { useCartStore } from '../store/cartStore';
 import ProductCard from '../components/ProductCard';
 import { fetchProductById, fetchProducts } from '../services/api';
-
-function Countdown() {
-  const [time, setTime] = useState({ h: 3, m: 59, s: 6 });
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setTime(prev => {
-        let { h, m, s } = prev;
-        s--;
-        if (s < 0) { s = 59; m--; }
-        if (m < 0) { m = 59; h--; }
-        if (h < 0) { h = 3; m = 59; s = 59; }
-        return { h, m, s };
-      });
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const pad = (n: number) => String(n).padStart(2, '0');
-
-  return (
-    <div className="text-center py-3 border border-[#d4d4d4]">
-      <p className="font-bold text-sm mb-0.5">Hurry Up!</p>
-      <p className="text-xs text-[#737373]">Sale ends in:</p>
-      <p className="font-mono text-[20px] tracking-[0.06rem] font-bold mt-1">
-        {pad(time.h)} : {pad(time.m)} : {pad(time.s)}
-      </p>
-    </div>
-  );
-}
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,7 +27,7 @@ export default function ProductDetailPage() {
         const data = await fetchProductById(id!);
         const p = data.data;
         setProduct(p);
-        // Default to first in-stock variant, fallback to first variant
+
         const defaultVariant =
           p.variants.find((v: any) => v.stock > 0) || p.variants[0];
         setSelectedVariant(defaultVariant);
@@ -65,7 +35,6 @@ export default function ProductDetailPage() {
         setQty(1);
         setAdded(false);
 
-        // Related products: same subcategory, exclude current
         const relatedData = await fetchProducts({ sub: p.subCategory, limit: '5' });
         const filtered = (relatedData.data || [])
           .filter((r: any) => r.id !== p.id)
@@ -98,10 +67,9 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     addItem({
-      // Dedup key — used to identify the same item in cart
       id: `${product.id}-${selectedVariant.size}-${selectedVariant.color}`,
       productId: product.id,
-      variantId: selectedVariant.id,   // ✅ FIXED — real DB UUID sent to backend
+      variantId: selectedVariant.id,
       name: product.name,
       brand: product.brand,
       size: selectedVariant.size,
@@ -134,9 +102,9 @@ export default function ProductDetailPage() {
       </nav>
 
       {/* Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-16">
 
-        {/* LEFT - Images */}
+        {/* ── LEFT: Images ── */}
         <div>
           <div className="relative bg-[#dfdede] aspect-square overflow-hidden mb-3">
             <img
@@ -179,40 +147,47 @@ export default function ProductDetailPage() {
           )}
         </div>
 
-        {/* RIGHT - Info */}
+        {/* ── RIGHT: Info ── */}
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold leading-snug mb-3">
+
+          {/* Name */}
+          <h1 className="text-xl md:text-2xl font-medium leading-snug tracking-[0.02em] mb-4">
             {product.name}
           </h1>
 
           {/* Pricing */}
-          <div className="flex items-center gap-3 mb-1">
+          <div className="flex items-baseline gap-3 mb-1">
             <span className="text-[#737373] line-through text-sm">
               ₹{(originalPrice / 100).toLocaleString()}.00
             </span>
-            <span className="text-[20px] tracking-[0.06rem] font-bold">
-              ₹ {(price / 100).toLocaleString()}.00
+            <span className="text-[22px] font-medium tracking-[0.02em]">
+              ₹{(price / 100).toLocaleString()}.00
             </span>
-            <span className="bg-[#ef4444] text-white text-xs font-bold px-2 py-0.5">
-              Sale
+            <span className="text-[11px] font-medium bg-black text-white px-2 py-0.5 tracking-[0.06em]">
+              {discountPct}% OFF
             </span>
           </div>
-          <p className="text-[#ef4444] text-sm font-normal mb-1">{discountPct}% OFF</p>
-          <p className="text-xs text-[#737373] mb-4">GST and Shipping included</p>
+          <p className="text-xs text-[#737373] tracking-[0.03em] mb-5">
+            GST and Shipping included
+          </p>
+
+          <div className="h-px bg-[#d4d4d4] mb-5" />
 
           {/* Size Selector */}
-          <div className="mb-4">
-            <p className="text-xs text-[#737373] mb-2">Select Size</p>
+          <div className="mb-5">
+            <p className="text-[11px] text-[#737373] tracking-[0.08em] uppercase mb-2">
+              Select Size
+            </p>
             <div className="flex gap-2 flex-wrap">
               {product.variants.map((v: any) => (
                 <button
                   key={v.id}
                   onClick={() => { setSelectedVariant(v); setQty(1); }}
                   disabled={v.stock === 0}
-                  className={`px-3 py-1 text-sm border transition-colors ${
+                  className={`px-4 py-1.5 text-[13px] tracking-[0.04em] border transition-colors ${
                     selectedVariant.id === v.id
                       ? 'bg-black text-white border-black'
-                      : 'border-[#d4d4d4] hover:border-black'
+                      : 'border-[#d4d4d4] hover:border-black text-black'
                   } ${v.stock === 0 ? 'opacity-40 cursor-not-allowed line-through' : ''}`}
                 >
                   {v.size}
@@ -224,74 +199,88 @@ export default function ProductDetailPage() {
           {/* Quantity + Add to Cart */}
           {stock > 0 ? (
             <>
-              <p className="text-xs text-[#737373] mb-2">Quantity ({qty} in cart)</p>
-              <div className="flex items-center border border-[#d4d4d4] w-fit mb-4">
-                <button
-                  onClick={() => setQty(q => Math.max(1, q - 1))}
-                  className="w-10 h-10 flex items-center justify-center text-[#737373] hover:text-black"
-                >
-                  −
-                </button>
-                <span className="w-10 text-center text-sm font-medium">{qty}</span>
-                <button
-                  onClick={() => setQty(q => Math.min(stock, q + 1))}
-                  className="w-10 h-10 flex items-center justify-center text-[#737373] hover:text-black"
-                >
-                  +
-                </button>
+              <div className="mb-5">
+                <p className="text-[11px] text-[#737373] tracking-[0.08em] uppercase mb-2">
+                  Quantity
+                </p>
+                <div className="inline-flex border border-[#d4d4d4]">
+                  <button
+                    onClick={() => setQty(q => Math.max(1, q - 1))}
+                    className="w-10 h-10 flex items-center justify-center text-[#737373] hover:text-black text-lg"
+                  >
+                    −
+                  </button>
+                  <span className="w-10 h-10 flex items-center justify-center text-sm font-medium border-x border-[#d4d4d4]">
+                    {qty}
+                  </span>
+                  <button
+                    onClick={() => setQty(q => Math.min(stock, q + 1))}
+                    className="w-10 h-10 flex items-center justify-center text-[#737373] hover:text-black text-lg"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
 
               <button
                 onClick={handleAddToCart}
-                className={`w-full py-3 text-sm font-medium border transition-colors ${
+                className={`w-full py-3.5 text-[13px] tracking-[0.1em] uppercase border transition-colors mb-3 ${
                   added
                     ? 'bg-[#dfdede] text-[#737373] border-[#d4d4d4]'
-                    : 'bg-white text-black border-black hover:bg-black hover:text-white'
+                    : 'bg-black text-white border-black hover:bg-[#737373] hover:border-[#737373]'
                 }`}
               >
-                {added ? '✓ Added to Cart' : 'Add to cart'}
+                {added ? '✓ Added to Cart' : 'Add to Cart'}
               </button>
             </>
           ) : (
-            <div className="w-full py-3 text-sm font-medium border border-[#d4d4d4] text-center text-[#737373]">
+            <div className="w-full py-3.5 text-[13px] tracking-[0.1em] uppercase border border-[#d4d4d4] text-center text-[#737373] mb-3">
               Out of Stock
             </div>
           )}
 
-          {/* Countdown */}
-          <div className="mt-5">
-            <Countdown />
-          </div>
+          <div className="h-px bg-[#d4d4d4] mb-5" />
 
           {/* Trust Badges */}
-          <div className="grid grid-cols-3 gap-3 mt-6 text-center">
+          <div className="grid grid-cols-3 gap-3 mb-5">
             {[
-              { icon: '📦', title: '5-Day Hassle Free Return' },
-              { icon: '💵', title: 'Free Cash on Delivery' },
-              { icon: '🚚', title: 'Free Express Shipping' },
-            ].map(badge => (
-              <div key={badge.title} className="flex flex-col items-center gap-1">
-                <span className="text-2xl">{badge.icon}</span>
-                <p className="text-xs text-[#737373] text-center leading-tight">{badge.title}</p>
+              { icon: RefreshCw, label: '5-Day Returns' },
+              { icon: IndianRupee, label: 'Cash on Delivery' },
+              { icon: Truck, label: 'Free Shipping' },
+            ].map(({ icon: Icon, label }) => (
+              <div
+                key={label}
+                className="flex flex-col items-center gap-2 py-4 px-2 border border-[#d4d4d4] text-center"
+              >
+                <Icon size={18} strokeWidth={1.5} className="text-[#737373]" />
+                <span className="text-[11px] text-[#737373] leading-snug tracking-[0.03em]">
+                  {label}
+                </span>
               </div>
             ))}
           </div>
 
-          <p className="text-xs text-[#737373] italic text-center mt-6">
-            Note: Color of product might differ a bit due to lighting.
-          </p>
+          <div className="h-px bg-[#d4d4d4] mb-4" />
 
-          <button className="flex items-center gap-1.5 text-sm text-[#737373] hover:text-black mt-4 mx-auto transition-colors">
-            <Share2 size={14} />
-            Share
-          </button>
+          {/* Footer row */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-[#737373] italic tracking-[0.02em]">
+              Color may vary slightly due to lighting.
+            </p>
+            <div className="flex items-center gap-4">
+              <button className="flex items-center gap-1.5 text-xs text-[#737373] hover:text-black transition-colors tracking-[0.03em]">
+                <Share2 size={13} strokeWidth={1.5} />
+                Share
+              </button>
+              <Link
+                to="/size-guide"
+                className="text-xs text-[#737373] underline underline-offset-2 hover:text-black tracking-[0.03em]"
+              >
+                Size Guide
+              </Link>
+            </div>
+          </div>
 
-          <Link
-            to="/size-guide"
-            className="block text-xs text-[#737373] underline text-center mt-3"
-          >
-            View Size Guide
-          </Link>
         </div>
       </div>
 
