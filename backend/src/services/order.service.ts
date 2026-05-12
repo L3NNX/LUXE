@@ -2,21 +2,13 @@
 
 import { PrismaClient } from '@prisma/client';
 import { generateOrderCode } from '../utils/orderCodeGenerator.js';
+import { EmailService } from './email.service.js';
 import type { CreateOrderRequest } from '../types/index.js';
 
 const prisma = new PrismaClient();
 
 export class OrderService {
 
-  /**
-   * POST /api/orders
-   * Creates a full order:
-   *  1. Validate all variants exist & have enough stock
-   *  2. Upsert customer (create if new, reuse if email exists)
-   *  3. Create address
-   *  4. Create order + order items
-   *  5. Deduct stock from variants
-   */
   static async createOrder(body: CreateOrderRequest) {
     const { items, customer, address, paymentMethod } = body;
 
@@ -25,21 +17,20 @@ export class OrderService {
 
     const variants = await prisma.productVariant.findMany({
       where: { id: { in: variantIds } },
+      include: { product: true },
     });
 
-    // Check all variants were found
     if (variants.length !== items.length) {
       const foundIds = variants.map(v => v.id);
       const missing = variantIds.filter(id => !foundIds.includes(id));
       throw new Error(`Variant(s) not found: ${missing.join(', ')}`);
     }
 
-    // Check each has enough stock
     for (const item of items) {
       const variant = variants.find(v => v.id === item.variantId)!;
       if (variant.stock < item.quantity) {
         throw new Error(
-          `Insufficient stock for variant ${variant.id}. ` +
+          `Insufficient stock for "${variant.product.name}" (${variant.size}). ` +
           `Requested: ${item.quantity}, Available: ${variant.stock}`
         );
       }
@@ -72,13 +63,12 @@ export class OrderService {
       },
     });
 
-    // ── Step 4: Calculate total & generate order code ────────────────────────
+    // ── Step 4: Total + unique order code ────────────────────────────────────
     const totalAmount = items.reduce((sum, item) => {
       const variant = variants.find(v => v.id === item.variantId)!;
       return sum + variant.price * item.quantity;
     }, 0);
 
-    // Ensure unique order code (retry on collision)
     let orderCode = generateOrderCode();
     let attempts = 0;
     while (attempts < 5) {
@@ -88,10 +78,8 @@ export class OrderService {
       attempts++;
     }
 
-    // ── Step 5: Create order + items in a transaction ────────────────────────
+    // ── Step 5: Create order + items + deduct stock (transaction) ────────────
     const order = await prisma.$transaction(async (tx) => {
-
-      // Create order
       const newOrder = await tx.order.create({
         data: {
           orderCode,
@@ -99,7 +87,7 @@ export class OrderService {
           addressId: dbAddress.id,
           totalAmount,
           paymentMethod,
-          paymentStatus: paymentMethod === 'cod' ? 'pending' : 'pending',
+          paymentStatus: 'pending',
           orderStatus: 'pending',
           items: {
             create: items.map(item => {
@@ -107,19 +95,14 @@ export class OrderService {
               return {
                 variantId: item.variantId,
                 quantity: item.quantity,
-                price: variant.price, // snapshot price at time of purchase
+                price: variant.price,
               };
             }),
           },
         },
-        include: {
-          items: true,
-          customer: true,
-          address: true,
-        },
+        include: { items: true },
       });
 
-      // Deduct stock for each variant
       for (const item of items) {
         await tx.productVariant.update({
           where: { id: item.variantId },
@@ -128,6 +111,29 @@ export class OrderService {
       }
 
       return newOrder;
+    });
+
+    // ── Step 6: Send confirmation email (non-blocking) ───────────────────────
+    EmailService.sendOrderConfirmation({
+      to: customer.email,
+      firstName: customer.firstName,
+      orderCode: order.orderCode,
+      items: items.map(item => {
+        const variant = variants.find(v => v.id === item.variantId)!;
+        return {
+          name: variant.product.name,
+          size: variant.size,
+          color: variant.color,
+          quantity: item.quantity,
+          price: variant.price,
+        };
+      }),
+      totalAmount,
+      paymentMethod,
+      address,
+    }).catch(err => {
+      // Don't fail the order if email fails — just log it
+      console.error('Failed to send order confirmation email:', err);
     });
 
     return {
@@ -139,10 +145,6 @@ export class OrderService {
     };
   }
 
-  /**
-   * GET /api/orders/:orderCode
-   * Fetches full order details for tracking page
-   */
   static async getOrderByCode(orderCode: string) {
     const order = await prisma.order.findUnique({
       where: { orderCode },
@@ -165,9 +167,7 @@ export class OrderService {
       },
     });
 
-    if (!order) {
-      throw new Error('Order not found');
-    }
+    if (!order) throw new Error('Order not found');
 
     return this.formatOrderResponse(order);
   }
@@ -211,11 +211,10 @@ export class OrderService {
           id: item.variant.product.id,
           name: item.variant.product.name,
           brand: item.variant.product.brand,
-          image: item.variant.product.images?.[0]?.url || '',
+          image: item.variant.product.images?.[0]?.url ?? '',
         },
       })),
 
-      // Build timeline based on order status
       timeline: this.buildTimeline(order.orderStatus, order.createdAt),
     };
   }
@@ -234,14 +233,11 @@ export class OrderService {
     return statuses.map((s, i) => ({
       label: labels[s],
       done: i <= currentIndex,
-      // Only show date for completed steps
       date: i <= currentIndex
         ? i === 0
           ? new Date(createdAt).toLocaleString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
+              day: '2-digit', month: 'short',
+              hour: '2-digit', minute: '2-digit',
             })
           : 'Completed'
         : 'Pending',
