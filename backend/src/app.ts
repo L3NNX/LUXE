@@ -12,7 +12,7 @@ const app = express();
 
 // ── Core Middleware ───────────────────────────────────────────────────────────
 
-app.use(cors());
+app.use(cors({ origin: 'https://your-luxe-frontend.vercel.app' }))
 app.use(express.json());
 
 // ── Health Check (no rate limit) ──────────────────────────────────────────────
