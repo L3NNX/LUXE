@@ -10,12 +10,17 @@ import adminRoutes from './routes/admin.routes.js';
 
 const app = express();
 
-// ── Core Middleware ───────────────────────────────────────────────────────────
+// ── Trust proxy (required on Render — fixes rate limit X-Forwarded-For error) ─
+app.set('trust proxy', 1);
 
-app.use(cors({ origin: 'https://your-luxe-frontend.vercel.app' }))
+// ── Core Middleware ────────────────────────────────────────────────────────────
+
+app.use(cors({
+  origin: process.env['FRONTEND_URL'] ?? 'http://localhost:5173',
+}));
 app.use(express.json());
 
-// ── Health Check (no rate limit) ──────────────────────────────────────────────
+// ── Health Check ──────────────────────────────────────────────────────────────
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -25,15 +30,15 @@ app.get('/health', (_req, res) => {
   });
 });
 
-// ── Public Routes (rate limited) ──────────────────────────────────────────────
+// ── Rate Limiters ─────────────────────────────────────────────────────────────
 
 app.use('/api/products', publicLimiter);
 app.use('/api/search', publicLimiter);
-app.use('/api/orders', publicLimiter);          // GET tracking
-app.post('/api/orders', orderLimiter);          // POST create order (stricter)
-app.post('/api/admin/login', adminLoginLimiter); // brute force protection
+app.use('/api/orders', publicLimiter);
+app.post('/api/orders', orderLimiter);
+app.post('/api/admin/login', adminLoginLimiter);
 
-// ── Route Handlers ────────────────────────────────────────────────────────────
+// ── Routes ────────────────────────────────────────────────────────────────────
 
 app.use('/api', productsRoutes);
 app.use('/api', ordersRoutes);
