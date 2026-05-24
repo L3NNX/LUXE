@@ -4,6 +4,11 @@ import type { Request, Response } from 'express';
 import { AdminService } from '../services/admin.service.js';
 import { ApiResponse } from '../utils/response.util.js';
 
+const param = (value: string | string[] | undefined): string => {
+  if (Array.isArray(value)) return value[0] ?? '';
+  return value ?? '';
+};
+
 export class AdminController {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -44,8 +49,12 @@ export class AdminController {
 
   static async getOrders(req: Request, res: Response) {
     try {
-      const { status } = req.query;
-      const orders = await AdminService.getAllOrders(status as string);
+      // ✅ Fix: cast query param to string safely
+      const status = typeof req.query['status'] === 'string'
+        ? req.query['status']
+        : undefined;
+ 
+      const orders = await AdminService.getAllOrders(status);
       return ApiResponse.success(res, orders);
     } catch (error: any) {
       console.error('Get orders error:', error);
@@ -53,9 +62,10 @@ export class AdminController {
     }
   }
 
+
   static async updateOrderStatus(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = param(req.params['id']);           
       const { orderStatus } = req.body;
 
       if (!orderStatus) {
@@ -113,7 +123,7 @@ export class AdminController {
 
   static async updateProduct(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+       const id = param(req.params['id']);         
       const updated = await AdminService.updateProduct(id, req.body);
       return ApiResponse.success(res, updated, 'Product updated');
     } catch (error: any) {
@@ -125,7 +135,7 @@ export class AdminController {
 
   static async deleteProduct(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+       const id = param(req.params['id']);   
       await AdminService.deleteProduct(id);
       return ApiResponse.success(res, null, 'Product deleted');
     } catch (error: any) {
@@ -139,7 +149,7 @@ export class AdminController {
 
   static async updateVariantStock(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+          const id = param(req.params['id']); 
       const { stock } = req.body;
 
       if (stock === undefined || stock === null) {

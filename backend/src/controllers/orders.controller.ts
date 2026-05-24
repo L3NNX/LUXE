@@ -5,6 +5,12 @@ import { OrderService } from '../services/order.service.js';
 import { ApiResponse } from '../utils/response.util.js';
 import type { CreateOrderRequest } from '../types/index.js';
 
+// ✅ Safe param extractor
+const param = (value: string | string[] | undefined): string => {
+  if (Array.isArray(value)) return value[0] ?? '';
+  return value ?? '';
+};
+
 export class OrdersController {
 
   /**
@@ -43,25 +49,26 @@ export class OrdersController {
    * Fetch order details for tracking page
    */
   static async getOrderByCode(req: Request, res: Response) {
-    try {
-      const { orderCode } = req.params;
+  try {
+    const orderCode = param(req.params['orderCode']);
 
-      if (!orderCode) {
-        return ApiResponse.badRequest(res, 'Order code is required');
-      }
-
-      const order = await OrderService.getOrderByCode(orderCode.toUpperCase());
-
-      return ApiResponse.success(res, order);
-
-    } catch (error: any) {
-      if (error.message === 'Order not found') {
-        return ApiResponse.notFound(res, 'Order');
-      }
-      console.error('Error fetching order:', error);
-      return ApiResponse.serverError(res, error.message);
+    if (!orderCode) {
+      return ApiResponse.badRequest(res, 'Order code is required');
     }
+
+    const order = await OrderService.getOrderByCode(orderCode.toUpperCase());
+    return ApiResponse.success(res, order);
+
+  } catch (error: any) {
+    if (error.message === 'Order not found') {
+      return ApiResponse.notFound(res, 'Order');
+    }
+    console.error('Error fetching order:', error);
+    return ApiResponse.serverError(res, error.message);
   }
+}
+  
+
 
   // ── Private: Request Validation ───────────────────────────────────────────
 
