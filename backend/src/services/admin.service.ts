@@ -188,7 +188,7 @@ export class AdminService {
         brand: data.brand,
         category: data.category,
         subCategory: data.subCategory,
-        description: data.description,
+        description: data.description ?? null,
         variants: { create: data.variants },
         images: { create: data.images },
       },
