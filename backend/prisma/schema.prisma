@@ -92,11 +92,13 @@ model Order {
   customerId    String
   addressId     String
   totalAmount   Int      // in paise
-  paymentMethod String   // "cod", "razorpay"
-  paymentStatus String   @default("pending")  // "pending", "completed", "failed"
-  orderStatus   String   @default("pending")  // "pending", "processing", "shipped", "delivered", "cancelled"
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  paymentMethod     String   // "cod", "razorpay"
+  paymentStatus     String   @default("pending")  // "pending", "completed", "failed"
+  orderStatus       String   @default("pending")  // "pending", "processing", "shipped", "delivered", "cancelled"
+  razorpayOrderId   String?  @unique
+  razorpayPaymentId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   address       Address  @relation(fields: [addressId], references: [id])
