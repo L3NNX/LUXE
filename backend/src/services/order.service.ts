@@ -9,34 +9,43 @@ const prisma = new PrismaClient();
 
 export class OrderService {
 
-  static async createOrder(body: CreateOrderRequest) {
-    const { items, customer, address, paymentMethod } = body;
+  /**
+   * Validates stock, upserts customer, creates shipping address, calculates total in paise,
+   * and generates a unique order code. Shared by COD and Razorpay order flows.
+   */
+  static async prepareOrderData(body: CreateOrderRequest) {
+    const { items, customer, address } = body;
 
-    // ── Step 1: Validate stock ───────────────────────────────────────────────
-    const variantIds = items.map(i => i.variantId);
+    // Aggregate quantities per variantId so duplicate cart lines are validated accurately
+    const qtyByVariant = new Map<string, number>();
+    for (const item of items) {
+      qtyByVariant.set(item.variantId, (qtyByVariant.get(item.variantId) ?? 0) + item.quantity);
+    }
 
+    const variantIds = Array.from(qtyByVariant.keys());
     const variants = await prisma.productVariant.findMany({
       where: { id: { in: variantIds } },
       include: { product: true },
     });
 
-    if (variants.length !== items.length) {
-      const foundIds = variants.map(v => v.id);
-      const missing = variantIds.filter(id => !foundIds.includes(id));
+    if (variants.length !== variantIds.length) {
+      const foundIds = new Set(variants.map(v => v.id));
+      const missing = variantIds.filter(id => !foundIds.has(id));
       throw new Error(`Variant(s) not found: ${missing.join(', ')}`);
     }
 
-    for (const item of items) {
-      const variant = variants.find(v => v.id === item.variantId)!;
-      if (variant.stock < item.quantity) {
+    const variantMap = new Map(variants.map(v => [v.id, v]));
+
+    for (const [variantId, requestedQty] of qtyByVariant.entries()) {
+      const variant = variantMap.get(variantId)!;
+      if (variant.stock < requestedQty) {
         throw new Error(
           `Insufficient stock for "${variant.product.name}" (${variant.size}). ` +
-          `Requested: ${item.quantity}, Available: ${variant.stock}`
+          `Requested: ${requestedQty}, Available: ${variant.stock}`
         );
       }
     }
 
-    // ── Step 2: Upsert customer ──────────────────────────────────────────────
     const dbCustomer = await prisma.customer.upsert({
       where: { email: customer.email },
       update: {
@@ -52,7 +61,6 @@ export class OrderService {
       },
     });
 
-    // ── Step 3: Create address ───────────────────────────────────────────────
     const dbAddress = await prisma.address.create({
       data: {
         customerId: dbCustomer.id,
@@ -63,24 +71,52 @@ export class OrderService {
       },
     });
 
-    // ── Step 4: Total + unique order code ────────────────────────────────────
-    const totalAmount = items.reduce((sum, item) => {
-      const variant = variants.find(v => v.id === item.variantId)!;
-      return sum + variant.price * item.quantity;
-    }, 0);
+    const normalizedItems = Array.from(qtyByVariant.entries()).map(([variantId, quantity]) => ({
+      variantId,
+      quantity,
+      variant: variantMap.get(variantId)!,
+    }));
+
+    const totalAmount = normalizedItems.reduce(
+      (sum, item) => sum + item.variant.price * item.quantity,
+      0
+    );
 
     let orderCode = generateOrderCode();
-    let attempts = 0;
-    while (attempts < 5) {
+    for (let attempts = 0; attempts < 5; attempts++) {
       const existing = await prisma.order.findUnique({ where: { orderCode } });
       if (!existing) break;
       orderCode = generateOrderCode();
-      attempts++;
     }
 
-    // ── Step 5: Create order + items + deduct stock (transaction) ────────────
+    return {
+      dbCustomer,
+      dbAddress,
+      normalizedItems,
+      totalAmount,
+      orderCode,
+    };
+  }
+
+  static async createOrder(body: CreateOrderRequest) {
+    const { paymentMethod, customer, address } = body;
+    const { dbCustomer, dbAddress, normalizedItems, totalAmount, orderCode } =
+      await this.prepareOrderData(body);
+
     const order = await prisma.$transaction(async (tx) => {
-      const newOrder = await tx.order.create({
+      for (const item of normalizedItems) {
+        const updated = await tx.productVariant.updateMany({
+          where: { id: item.variantId, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (updated.count === 0) {
+          throw new Error(
+            `Insufficient stock for "${item.variant.product.name}" (${item.variant.size}).`
+          );
+        }
+      }
+
+      return tx.order.create({
         data: {
           orderCode,
           customerId: dbCustomer.id,
@@ -90,49 +126,33 @@ export class OrderService {
           paymentStatus: 'pending',
           orderStatus: 'pending',
           items: {
-            create: items.map(item => {
-              const variant = variants.find(v => v.id === item.variantId)!;
-              return {
-                variantId: item.variantId,
-                quantity: item.quantity,
-                price: variant.price,
-              };
-            }),
+            create: normalizedItems.map(item => ({
+              variantId: item.variantId,
+              quantity: item.quantity,
+              price: item.variant.price,
+            })),
           },
         },
         include: { items: true },
       });
-
-      for (const item of items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: { stock: { decrement: item.quantity } },
-        });
-      }
-
-      return newOrder;
     });
 
-    // ── Step 6: Send confirmation email (non-blocking) ───────────────────────
+    // Send confirmation email (non-blocking)
     EmailService.sendOrderConfirmation({
       to: customer.email,
       firstName: customer.firstName,
       orderCode: order.orderCode,
-      items: items.map(item => {
-        const variant = variants.find(v => v.id === item.variantId)!;
-        return {
-          name: variant.product.name,
-          size: variant.size,
-          color: variant.color,
-          quantity: item.quantity,
-          price: variant.price,
-        };
-      }),
+      items: normalizedItems.map(item => ({
+        name: item.variant.product.name,
+        size: item.variant.size,
+        color: item.variant.color,
+        quantity: item.quantity,
+        price: item.variant.price,
+      })),
       totalAmount,
       paymentMethod,
       address,
     }).catch(err => {
-      // Don't fail the order if email fails — just log it
       console.error('Failed to send order confirmation email:', err);
     });
 
