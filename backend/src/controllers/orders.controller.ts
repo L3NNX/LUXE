@@ -3,6 +3,7 @@
 import type { Request, Response } from 'express';
 import { OrderService } from '../services/order.service.js';
 import { ApiResponse } from '../utils/response.util.js';
+import { validateCreateOrderBody } from '../utils/orderValidation.util.js';
 import type { CreateOrderRequest } from '../types/index.js';
 
 // ✅ Safe param extractor
@@ -21,10 +22,13 @@ export class OrdersController {
     try {
       const body = req.body as CreateOrderRequest;
 
-      // Basic field validation
-      const validationError = OrdersController.validateCreateOrder(body);
+      const validationError = validateCreateOrderBody(body);
       if (validationError) {
         return ApiResponse.badRequest(res, validationError);
+      }
+
+      if (body.paymentMethod === 'razorpay') {
+        return ApiResponse.badRequest(res, 'Use /api/payments/create-order for Razorpay payments');
       }
 
       const result = await OrderService.createOrder(body);
@@ -49,54 +53,22 @@ export class OrdersController {
    * Fetch order details for tracking page
    */
   static async getOrderByCode(req: Request, res: Response) {
-  try {
-    const orderCode = param(req.params['orderCode']);
+    try {
+      const orderCode = param(req.params['orderCode']);
 
-    if (!orderCode) {
-      return ApiResponse.badRequest(res, 'Order code is required');
+      if (!orderCode) {
+        return ApiResponse.badRequest(res, 'Order code is required');
+      }
+
+      const order = await OrderService.getOrderByCode(orderCode.toUpperCase());
+      return ApiResponse.success(res, order);
+
+    } catch (error: any) {
+      if (error.message === 'Order not found') {
+        return ApiResponse.notFound(res, 'Order');
+      }
+      console.error('Error fetching order:', error);
+      return ApiResponse.serverError(res, error.message);
     }
-
-    const order = await OrderService.getOrderByCode(orderCode.toUpperCase());
-    return ApiResponse.success(res, order);
-
-  } catch (error: any) {
-    if (error.message === 'Order not found') {
-      return ApiResponse.notFound(res, 'Order');
-    }
-    console.error('Error fetching order:', error);
-    return ApiResponse.serverError(res, error.message);
-  }
-}
-  
-
-
-  // ── Private: Request Validation ───────────────────────────────────────────
-
-  private static validateCreateOrder(body: CreateOrderRequest): string | null {
-    if (!body.items || body.items.length === 0) {
-      return 'Order must have at least one item';
-    }
-
-    for (const item of body.items) {
-      if (!item.variantId) return 'Each item must have a variantId';
-      if (!item.quantity || item.quantity < 1) return 'Each item must have quantity >= 1';
-    }
-
-    if (!body.customer?.email) return 'Customer email is required';
-    if (!body.customer?.firstName) return 'Customer first name is required';
-    if (!body.customer?.lastName) return 'Customer last name is required';
-    if (!body.customer?.phone) return 'Customer phone is required';
-
-    if (!body.address?.address) return 'Delivery address is required';
-    if (!body.address?.city) return 'City is required';
-    if (!body.address?.state) return 'State is required';
-    if (!body.address?.pin) return 'PIN code is required';
-    if (!/^\d{6}$/.test(body.address.pin)) return 'PIN code must be 6 digits';
-
-    if (!['cod', 'razorpay'].includes(body.paymentMethod)) {
-      return 'Payment method must be cod or razorpay';
-    }
-
-    return null;
   }
 }
