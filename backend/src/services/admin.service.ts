@@ -34,6 +34,13 @@ export class AdminService {
   // ── Dashboard Stats ───────────────────────────────────────────────────────
 
   static async getDashboardStats() {
+    const confirmedOrderFilter = {
+      OR: [
+        { paymentMethod: 'cod' },
+        { paymentMethod: 'razorpay', paymentStatus: 'completed' },
+      ],
+    };
+
     const [
       totalOrders,
       totalProducts,
@@ -41,15 +48,19 @@ export class AdminService {
       revenueResult,
       recentOrders,
     ] = await Promise.all([
-      prisma.order.count(),
+      prisma.order.count({ where: confirmedOrderFilter }),
       prisma.product.count(),
       prisma.productVariant.count({ where: { stock: { lte: 2 } } }),
       prisma.order.aggregate({
         _sum: { totalAmount: true },
-        where: { paymentStatus: { not: 'failed' } },
+        where: {
+          ...confirmedOrderFilter,
+          orderStatus: { not: 'cancelled' },
+        },
       }),
       prisma.order.findMany({
         take: 5,
+        where: confirmedOrderFilter,
         orderBy: { createdAt: 'desc' },
         include: {
           customer: true,
