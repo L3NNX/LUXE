@@ -6,6 +6,7 @@ import { ErrorHandler } from './middleware/errorHandler.middleware.js';
 import { publicLimiter, orderLimiter, adminLoginLimiter } from './middleware/rateLimit.middleware.js';
 import productsRoutes from './routes/products.routes.js';
 import ordersRoutes from './routes/orders.routes.js';
+import paymentsRoutes from './routes/payments.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 
 const app = express();
@@ -35,13 +36,16 @@ app.get('/health', (_req, res) => {
 app.use('/api/products', publicLimiter);
 app.use('/api/search', publicLimiter);
 app.use('/api/orders', publicLimiter);
+app.use('/api/payments', publicLimiter);
 app.post('/api/orders', orderLimiter);
+app.post('/api/payments/create-order', orderLimiter);
 app.post('/api/admin/login', adminLoginLimiter);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
 app.use('/api', productsRoutes);
 app.use('/api', ordersRoutes);
+app.use('/api', paymentsRoutes);
 app.use('/api', adminRoutes);
 
 // ── Error Handler (must be last) ──────────────────────────────────────────────
