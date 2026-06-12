@@ -3,7 +3,24 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
-import { createOrder } from '../services/api';
+import {
+  createOrder,
+  createRazorpayOrder,
+  failRazorpayPayment,
+  verifyRazorpayPayment,
+} from '../services/api';
+
+function loadRazorpayScript(): Promise<boolean> {
+  if (window.Razorpay) return Promise.resolve(true);
+
+  return new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 const indianStates = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -72,15 +89,70 @@ export default function CheckoutPage() {
         paymentMethod,
       };
 
-      const result = await createOrder(payload);
-      const { orderCode, totalAmount } = result.data;
+      if (paymentMethod === 'cod') {
+        const result = await createOrder(payload);
+        const { orderCode, totalAmount } = result.data;
 
-      clearCart();
-      navigate(`/order-success?orderId=${orderCode}&total=${totalAmount}`);
+        clearCart();
+        navigate(`/order-success?orderId=${orderCode}&total=${totalAmount}`);
+        return;
+      }
 
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error('Unable to load Razorpay checkout. Please check your connection and try again.');
+      }
+
+      const orderRes = await createRazorpayOrder(payload);
+      const { keyId, razorpayOrderId, amount, currency, orderCode } = orderRes.data;
+
+      const rzp = new window.Razorpay({
+        key: keyId,
+        amount,
+        currency,
+        name: 'LUXE',
+        description: `Order ${orderCode}`,
+        order_id: razorpayOrderId,
+        prefill: {
+          name: `${form.firstName} ${form.lastName}`.trim(),
+          email: form.email,
+          contact: form.phone,
+        },
+        theme: { color: '#000000' },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verified = await verifyRazorpayPayment(response);
+            clearCart();
+            navigate(
+              `/order-success?orderId=${verified.data.orderCode}&total=${verified.data.totalAmount}`
+            );
+          } catch (verifyErr: any) {
+            setError(verifyErr.message || 'Payment verification failed.');
+            setLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            await failRazorpayPayment(razorpayOrderId).catch(() => {});
+            setError('Payment was cancelled. You can try again.');
+            setLoading(false);
+          },
+        },
+      });
+
+      rzp.on('payment.failed', async (response: any) => {
+        await failRazorpayPayment(razorpayOrderId).catch(() => {});
+        setError(response?.error?.description || 'Payment failed. Please try again.');
+        setLoading(false);
+      });
+
+      rzp.open();
     } catch (err: any) {
       setError(err.message || 'Something went wrong. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
@@ -253,7 +325,7 @@ export default function CheckoutPage() {
                 {paymentMethod === 'razorpay' && (
                   <div className="border-t border-[#d4d4d4] bg-[#f9f9f9] px-4 py-3">
                     <p className="text-xs text-center text-[#737373]">
-                      You'll be redirected to Razorpay to complete your purchase.
+                      Complete your payment securely via Razorpay UPI, Cards, Wallets, or Netbanking.
                     </p>
                   </div>
                 )}
@@ -314,7 +386,13 @@ export default function CheckoutPage() {
               disabled={loading}
               className="w-full bg-blue-600 text-white py-4 text-sm font-normal hover:bg-blue-700 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              {loading ? 'Placing order...' : 'Place Order'}
+              {loading
+                ? paymentMethod === 'razorpay'
+                  ? 'Processing payment...'
+                  : 'Placing order...'
+                : paymentMethod === 'razorpay'
+                  ? 'Pay Now'
+                  : 'Place Order'}
             </button>
           </form>
 
