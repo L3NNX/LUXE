@@ -64,6 +64,44 @@ export async function fetchOrderByCode(orderCode: string) {
   return data;
 }
 
+// ── Payments (Razorpay) ───────────────────────────────────────────────────────
+
+export async function createRazorpayOrder(payload: CreateOrderPayload) {
+  const res = await fetch(`${API_URL}/payments/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to initiate payment');
+  return data;
+}
+
+export interface VerifyRazorpayPayload {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export async function verifyRazorpayPayment(payload: VerifyRazorpayPayload) {
+  const res = await fetch(`${API_URL}/payments/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Payment verification failed');
+  return data;
+}
+
+export async function failRazorpayPayment(razorpay_order_id: string) {
+  await fetch(`${API_URL}/payments/fail`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ razorpay_order_id }),
+  });
+}
+
 // ── Admin Auth ────────────────────────────────────────────────────────────────
 
 export async function adminLogin(email: string, password: string) {
