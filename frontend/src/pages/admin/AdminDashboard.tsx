@@ -324,6 +324,7 @@ export default function AdminDashboard() {
                         <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide">Order ID</th>
                         <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide hidden md:table-cell">Customer</th>
                         <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide hidden sm:table-cell">Date</th>
+                        <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide hidden sm:table-cell">Payment</th>
                         <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide">Total</th>
                         <th className="text-left px-4 py-3 text-xs font-normal uppercase tracking-wide">Status</th>
                       </tr>
@@ -335,6 +336,10 @@ export default function AdminDashboard() {
                           <td className="px-4 py-3 text-sm text-[#737373] hidden md:table-cell">{order.customer}</td>
                           <td className="px-4 py-3 text-xs text-[#737373] hidden sm:table-cell">
                             {new Date(order.date).toLocaleDateString('en-IN')}
+                          </td>
+                          <td className="px-4 py-3 text-xs hidden sm:table-cell">
+                            <span className="uppercase font-medium">{order.paymentMethod}</span>
+                            <span className="text-[#737373]"> · {order.paymentStatus}</span>
                           </td>
                           <td className="px-4 py-3 text-sm font-bold">
                             ₹{(order.total / 100).toLocaleString()}
